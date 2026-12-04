@@ -130,22 +130,13 @@ steps:
       - echo "production gets $$REPO:$$SHORT (staging commit)"
       - skopeo copy --src-creds "$$REGISTRY_USERNAME:$$REGISTRY_PASSWORD" --dest-creds "$$REGISTRY_USERNAME:$$REGISTRY_PASSWORD" "$$REPO:$$SHORT" "$$REPO:latest"
 
-  - name: update-production
-    image: alpine:3.20
-    environment:
-      KEY:
-        from_secret: HTOP_WEB_PRODUCTION_KEY
-      PROD_HOST:
-        from_secret: PROD_HOST
-    commands:
-      - apk add --no-cache openssh-client >/dev/null
-      - umask 077
-      - printf '%s\n' "$$KEY" > /tmp/key
-      - ssh -i /tmp/key -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/tmp/known_hosts root@$$PROD_HOST update latest
+  # No production server (α 2026-12-04; owner: htop-web is security-specific): it reads host processes, so no
+  # instance of ours watches a production host. Production = the released image: :latest here, Docker Hub below,
+  # and the public demo (demo/docker-compose.yml, no host mounts) deployed by Jambotron.
 
 ---
 # 99.5 (owner 2026-12-03): the public image jambotron/htop-web on Docker Hub, as Synth Mail. After :latest is promoted:
-# the same image as production, only when VERSION is new; a Docker Hub problem does not fail the build.
+# the same image as :latest, only when VERSION is new; a Docker Hub problem does not fail the build.
 # Drone secrets: DOCKERHUB_USERNAME, DOCKERHUB_TOKEN (+ REGISTRY_* to read our registry).
 kind: pipeline
 type: docker
