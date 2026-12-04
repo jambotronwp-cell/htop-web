@@ -31,6 +31,8 @@ services:
   workload:
     image: alpine:3.20
     restart: unless-stopped
+    # The same uid as htop-web (1001): /proc/<pid>/io is readable only to its own user, so the I/O tab has numbers
+    user: "1001:1001"
     pid: "service:htop-web"
     read_only: true
     security_opt:
@@ -44,6 +46,9 @@ services:
       - htop-web
     tmpfs:
       - /demo:noexec,nosuid,size=1m
+    # "backup" writes 8 MiB here (fsync) every 45 s and reads it back past the cache: DISK WRITE / DISK READ in the I/O tab
+    volumes:
+      - backup-data:/var/tmp
     environment:
       SPIN: 'i=0; while [ $$i -lt $$N ]; do i=$$((i+1)); done'
     command:
@@ -52,6 +57,9 @@ services:
       - |
         echo 'while :; do N=20000; eval "$$SPIN"; sleep 2; done' > /demo/web-server
         echo 'while :; do N=80000; eval "$$SPIN"; sleep 7; done' > /demo/worker
-        echo 'while :; do sleep 45; N=300000; eval "$$SPIN"; done' > /demo/backup
+        echo 'while :; do sleep 45; N=300000; eval "$$SPIN"; dd if=/dev/zero of=/var/tmp/backup.img bs=64k count=128 conv=fsync 2>/dev/null; dd if=/var/tmp/backup.img of=/dev/null bs=64k iflag=direct 2>/dev/null; rm -f /var/tmp/backup.img; done' > /demo/backup
         for p in web-server worker backup; do sh /demo/$$p & done
         exec sleep 2147483647
+
+volumes:
+  backup-data:

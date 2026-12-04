@@ -208,117 +208,6 @@
   text-align: center;
 }
 
-/* Classic htop */
-
-.classic-htop {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  flex-direction: column;
-  gap: 8px;
-  overflow: hidden;
-  padding: 12px;
-  border: 1px solid #333;
-  background: #151515;
-  color: #d0d0d0;
-  font-family: 'JetBrains Mono', 'Courier New', monospace;
-  font-size: 12px;
-}
-
-.classic-cpu-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px 16px;
-}
-
-.classic-meter-row,
-.classic-memory-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.classic-label,
-.classic-memory-row > span {
-  width: 32px;
-  color: #00aaaa;
-}
-
-.classic-meter-row strong,
-.classic-memory-row strong {
-  color: #fff;
-  white-space: nowrap;
-}
-
-.classic-meter-track {
-  flex: 1;
-  min-width: 20px;
-  height: 10px;
-  overflow: hidden;
-  background: #333;
-}
-
-.classic-meter-fill {
-  height: 100%;
-  background: #00cc66;
-}
-
-.classic-memory-fill {
-  height: 100%;
-  background: #00aaaa;
-}
-
-.classic-swap-fill {
-  height: 100%;
-  background: #ffcc00;
-}
-
-.classic-system-line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 8px 0;
-  border-bottom: 1px solid #333;
-}
-
-.classic-system-line > span {
-  color: #00aaaa;
-  font-weight: 700;
-}
-
-.classic-processes {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-}
-
-.classic-process-heading,
-.classic-process-row {
-  display: grid;
-  grid-template-columns: 80px minmax(160px, 1fr) 80px 110px 60px 90px;
-  gap: 8px;
-  padding: 5px 8px;
-  white-space: nowrap;
-}
-
-.classic-process-heading {
-  position: sticky;
-  top: 0;
-  background: #007777;
-  color: #000;
-  font-weight: 700;
-}
-
-.classic-process-row:nth-child(even) {
-  background: #1b1b1b;
-}
-
-.classic-command {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 /* htop-original */
 
 .htop-original-mode {
@@ -676,11 +565,71 @@
   color: #00aaaa;
 }
 
+/* Disk table (I/O tab) — it had no styles: the cells ran together */
+
+.htop-original-mode .disk-table {
+  width: 100%;
+  margin-bottom: 14px;
+  overflow-x: auto;
+}
+
+.htop-original-mode .disk-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 1.2fr) minmax(90px, 1.2fr) 90px repeat(3, 90px) minmax(140px, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 7px 8px;
+  border-bottom: 1px solid #202020;
+  white-space: nowrap;
+}
+
+.htop-original-mode .disk-heading {
+  background: #007777;
+  color: #000;
+  font-weight: 700;
+}
+
+.htop-original-mode .disk-row strong {
+  color: #00aaaa;
+}
+
+.htop-original-mode .disk-mount {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.htop-original-mode .disk-usage {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.htop-original-mode .disk-usage-bar {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  background: #262626;
+}
+
+.htop-original-mode .disk-usage-fill {
+  display: block;
+  height: 100%;
+  background: #00aa00;
+}
+
+.htop-original-mode .disk-usage-fill.disk-usage-warning {
+  background: #c8a000;
+}
+
+.htop-original-mode .disk-usage-fill.disk-usage-critical {
+  background: #cc3333;
+}
+
 /* Function keys */
 
 .htop-original-mode .original-function-keys {
   display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 4px;
   flex-shrink: 0;
   padding-top: 2px;
@@ -791,4 +740,98 @@
     grid-template-columns: repeat(5, minmax(100px, 1fr));
     gap: 8px;
   }
+}
+
+/* Owner 2026-12-04: working keys only, search/filter label, tree, I/O of processes, help */
+
+.htop-original-mode .original-input-label {
+  color: #00aaaa;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.htop-original-mode .original-mode-info {
+  margin-left: auto;
+  color: #888;
+  white-space: nowrap;
+}
+
+.htop-original-mode .original-tree {
+  color: #00aaaa;
+  white-space: pre;
+}
+
+.htop-original-mode .original-function-keys button.original-key-on {
+  outline: 1px solid #00aaaa;
+}
+
+.htop-original-mode .io-table {
+  margin-bottom: 6px;
+}
+
+.htop-original-mode .io-row {
+  display: grid;
+  grid-template-columns: 80px 100px 110px 110px minmax(180px, 1fr);
+  padding: 2px 0;
+  font-size: 11px;
+  white-space: nowrap;
+  border-bottom: 1px solid #202020;
+}
+
+.htop-original-mode .io-heading {
+  color: #00aaaa;
+  font-weight: 700;
+}
+
+.htop-original-mode .io-note {
+  margin: 0 0 14px;
+  font-size: 10px;
+}
+
+.htop-original-mode .original-help {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 10;
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 16px 20px;
+  transform: translate(-50%, -50%);
+  border: 1px solid #00aaaa;
+  background: #161616;
+  box-shadow: 0 10px 40px rgb(0 0 0 / 60%);
+}
+
+.htop-original-mode .original-help h3 {
+  margin: 0 0 10px;
+  color: #00aaaa;
+}
+
+.htop-original-mode .original-help dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 14px;
+  margin: 0 0 10px;
+}
+
+.htop-original-mode .original-help dt {
+  color: #e5c07b;
+  font-weight: 700;
+}
+
+.htop-original-mode .original-help dd {
+  margin: 0;
+}
+
+.htop-original-mode .original-help button {
+  padding: 4px 12px;
+  border: 1px solid #00aaaa;
+  background: transparent;
+  color: #d4d4d4;
+  cursor: pointer;
+}
+
+.htop-original-mode .original-process-selected .original-tree {
+  color: #003333;
 }

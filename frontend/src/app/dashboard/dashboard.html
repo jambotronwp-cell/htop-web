@@ -1,8 +1,7 @@
 
 <main
   class="dashboard"
-  [class.htop-mode]="viewMode === 'htop'"
-  [class.htop-original-mode]="viewMode === 'htop-original'"
+  [class.htop-original-mode]="viewMode === 'htop'"
 >
   <nav class="view-switcher">
     <button
@@ -15,11 +14,6 @@
       [class.view-active]="viewMode === 'htop'"
       (click)="setViewMode('htop')"
     >htop</button>
-    <button
-      type="button"
-      [class.view-active]="viewMode === 'htop-original'"
-      (click)="setViewMode('htop-original')"
-    >htop-original</button>
   </nav>
 
   @if (viewMode === 'monitor') {
@@ -110,91 +104,8 @@
         </section>
       }
     </section>
-  } @else if (viewMode === 'htop') {
-    <section class="classic-htop">
-      @if (cpu$ | async; as cpu) {
-        <div class="classic-cpu-grid">
-          @for (core of cpu.cores; track core.core) {
-            <div class="classic-meter-row">
-              <span class="classic-label">{{ core.core }}</span>
-              <div class="classic-meter-track">
-                <div
-                  class="classic-meter-fill"
-                  [style.width.%]="clampPercent(core.usagePercent)"
-                ></div>
-              </div>
-              <strong>{{ core.usagePercent | number:'1.0-0' }}%</strong>
-            </div>
-          }
-        </div>
-      }
-
-      @if (memory$ | async; as memory) {
-        <div class="classic-memory-row">
-          <span>Mem</span>
-          <div class="classic-meter-track">
-            <div
-              class="classic-memory-fill"
-              [style.width.%]="clampPercent(memory.ramUsagePercent)"
-            ></div>
-          </div>
-          <strong>{{ formatBytes(memory.usedRamBytes) }} / {{ formatBytes(memory.totalRamBytes) }}</strong>
-        </div>
-        <div class="classic-memory-row" title="Buffers + cache: the kernel gives it back when programs need memory">
-          <span>Buf</span>
-          <div class="classic-meter-track">
-            <div
-              class="classic-swap-fill"
-              [style.width.%]="clampPercent(memory.totalRamBytes > 0 ? memory.buffCacheBytes / memory.totalRamBytes * 100 : 0)"
-            ></div>
-          </div>
-          <strong>{{ formatBytes(memory.buffCacheBytes) }}</strong>
-        </div>
-        <div class="classic-memory-row">
-          <span>Swp</span>
-          <div class="classic-meter-track">
-            <div
-              class="classic-swap-fill"
-              [style.width.%]="clampPercent(memory.swapUsagePercent)"
-            ></div>
-          </div>
-          <strong>{{ formatBytes(memory.usedSwapBytes) }} / {{ formatBytes(memory.totalSwapBytes) }}</strong>
-        </div>
-      }
-
-      @if (linux$ | async; as linux) {
-        <div class="classic-system-line">
-          <span>Load average</span>
-          {{ linux.loadAverage1Min | number:'1.2-2' }}
-          {{ linux.loadAverage5Min | number:'1.2-2' }}
-          {{ linux.loadAverage15Min | number:'1.2-2' }}
-          <span>Uptime</span>
-          {{ formatUptime(linux.uptimeSeconds) }}
-        </div>
-      }
-
-      <section class="classic-processes">
-        <header class="classic-process-heading">
-          <span>PID</span><span>Command</span><span>CPU%</span><span>MEMORY</span><span>STATE</span><span>USER</span>
-        </header>
-        @if (processes$ | async; as processes) {
-          @for (process of getSortedProcesses(processes); track process.pid) {
-            <div class="classic-process-row">
-              <span>{{ process.pid }}</span>
-              <span class="classic-command" [title]="process.command">{{ process.command }}</span>
-              <span>{{ process.cpuUsagePercent | number:'1.1-1' }}</span>
-              <span>{{ formatBytes(process.residentMemoryBytes) }}</span>
-              <span>{{ process.state }}</span>
-              <span>{{ process.user }}</span>
-            </div>
-          } @empty {
-            <p class="loading-state">No processes available</p>
-          }
-        }
-      </section>
-    </section>
   } @else {
-    <!-- htop-original -->
+    <!-- htop (owner 2026-12-04: the htop-like view; the simple one is gone) -->
     <section class="htop-original">
       @if (cpu$ | async; as cpu) {
         @if (memory$ | async; as memory) {
@@ -261,9 +172,9 @@
                   <div>
                     <span class="original-label">Tasks:</span>
                     <span class="original-white">{{ processes.length }}</span>,
-                    <span class="original-white">—</span>
+                    <span class="original-white">{{ countThreads(processes) }}</span>
                     <span class="original-dim">thr</span>;
-                    <span class="original-white">—</span>
+                    <span class="original-white">{{ countKernelThreads(processes) }}</span>
                     <span class="original-dim">kthr</span>;
                     <span class="original-green">{{ countRunningProcesses(processes) }} running</span>
                   </div>
@@ -282,11 +193,15 @@
                 </div>
 
                 <div class="original-navigation-hint">
-                  <span>Navigation:</span> ↑/↓ (or J/K) Select |
-                  <span>/</span> Filter |
-                  <span>K</span> Kill |
-                  <span>P</span> CPU Sort |
-                  <span>M</span> MEM Sort
+                  <span>↑/↓ J/K</span> Select |
+                  <span>/</span> Search |
+                  <span>\</span> Filter |
+                  <span>T</span> Tree |
+                  <span>P</span> CPU |
+                  <span>M</span> MEM |
+                  <span>F1</span> Help
+                  <br />
+                  Read-only: htop-web shows processes, it never stops or changes them.
                 </div>
               </div>
             </header>
@@ -298,37 +213,46 @@
         <button
           type="button"
           role="tab"
-          [attr.aria-selected]="htopOriginalTab === 'main'"
-          [class.original-tab-active]="htopOriginalTab === 'main'"
-          [class.original-tab-inactive]="htopOriginalTab !== 'main'"
-          (click)="setHtopOriginalTab('main')"
+          [attr.aria-selected]="htopTab === 'main'"
+          [class.original-tab-active]="htopTab === 'main'"
+          [class.original-tab-inactive]="htopTab !== 'main'"
+          (click)="setHtopTab('main')"
         >Main</button>
         <button
           type="button"
           role="tab"
-          [attr.aria-selected]="htopOriginalTab === 'io'"
-          [class.original-tab-active]="htopOriginalTab === 'io'"
-          [class.original-tab-inactive]="htopOriginalTab !== 'io'"
-          (click)="setHtopOriginalTab('io')"
+          [attr.aria-selected]="htopTab === 'io'"
+          [class.original-tab-active]="htopTab === 'io'"
+          [class.original-tab-inactive]="htopTab !== 'io'"
+          (click)="setHtopTab('io')"
         >I/O</button>
 
-        <input
-          id="original-process-filter"
-          class="original-filter-input"
-          type="text"
-          placeholder="Type to filter..."
-          [value]="processFilter"
-          (input)="onOriginalFilterInput($event)"
-        />
-        @if (processFilter) {
-          <button type="button" class="original-clear-filter" (click)="clearProcessFilter()">✕</button>
+        @if (processes$ | async; as processes) {
+          <label class="original-input-label" for="htop-process-input">{{ inputMode === 'filter' ? 'Filter:' : 'Search:' }}</label>
+          <input
+            id="htop-process-input"
+            class="original-filter-input"
+            type="text"
+            [placeholder]="inputMode === 'filter' ? 'Type to filter (F4)…' : 'Type to search, Enter — next (F3)…'"
+            [value]="inputValue"
+            (input)="onInput($event, processes)"
+            (keydown)="onInputKeydown($event, processes)"
+          />
+          @if (inputValue) {
+            <button type="button" class="original-clear-filter" (click)="clearInput()" aria-label="Clear">✕</button>
+          }
+          <span class="original-mode-info">
+            Sort: {{ sortLabel }} {{ sortDescending ? '▼' : '▲' }}{{ treeView ? ' · Tree' : '' }}
+          </span>
         }
       </nav>
 
-      @if (htopOriginalTab === 'main') {
+      @if (htopTab === 'main') {
         <section class="original-process-panel">
           <div class="original-process-grid original-process-heading">
-            <button type="button" (click)="sortBy('pid')">PID</button>
+            <button type="button" (click)="sortBy('pid')">
+              PID {{ processSort === 'pid' ? (sortDescending ? '▼' : '▲') : '' }}
+            </button>
             <span>USER</span>
             <span>PRI</span>
             <span>NI</span>
@@ -342,30 +266,35 @@
             <button type="button" (click)="sortBy('memory')">
               MEM% {{ processSort === 'memory' ? (sortDescending ? '▼' : '▲') : '' }}
             </button>
-            <span>TIME+</span>
-            <span>Command</span>
+            <button type="button" (click)="sortBy('time')">
+              TIME+ {{ processSort === 'time' ? (sortDescending ? '▼' : '▲') : '' }}
+            </button>
+            <button type="button" (click)="sortBy('name')">
+              Command {{ processSort === 'name' ? (sortDescending ? '▼' : '▲') : '' }}
+            </button>
           </div>
 
           <div
             class="original-process-list"
             tabindex="0"
-            (keydown)="onOriginalProcessKeydown($event)"
+            (keydown)="onProcessKeydown($event)"
           >
             @if (memory$ | async; as memory) {
               @if (processes$ | async; as processes) {
-                @for (process of getSortedProcessesForOriginal(processes); track process.pid; let i = $index) {
+                @for (row of getRows(processes); track row.process.pid; let i = $index) {
+                  @let process = row.process;
                   <div
                     class="original-process-grid original-process-row"
-                    [class.original-process-selected]="i === selectedOriginalProcessIndex"
-                    (click)="selectOriginalProcess(i)"
+                    [class.original-process-selected]="isSelected(row, i)"
+                    (click)="selectProcess(process.pid)"
                   >
                     <span class="original-teal">{{ process.pid }}</span>
                     <span [title]="process.user">{{ process.user }}</span>
-                    <span class="original-dim">—</span>
-                    <span class="original-dim">—</span>
+                    <span>{{ process.priority }}</span>
+                    <span [class.original-red]="process.nice < 0" [class.original-green]="process.nice > 0">{{ process.nice }}</span>
                     <span class="original-teal">{{ formatBytes(process.virtualMemoryBytes) }}</span>
                     <span class="original-green">{{ formatBytes(process.residentMemoryBytes) }}</span>
-                    <span class="original-teal">—</span>
+                    <span class="original-teal">{{ formatBytes(process.sharedMemoryBytes) }}</span>
                     <span [class.original-green]="process.state === 'R'">{{ process.state }}</span>
                     <span
                       [class.original-red]="process.cpuUsagePercent > 10"
@@ -374,7 +303,7 @@
                     >{{ process.cpuUsagePercent | number:'1.1-1' }}</span>
                     <span>{{ getProcessMemoryPercent(process, memory.totalRamBytes) | number:'1.1-1' }}</span>
                     <span class="original-teal">{{ formatUptime(process.uptimeSeconds) }}</span>
-                    <span class="original-command" [title]="process.command">{{ process.command }}</span>
+                    <span class="original-command" [title]="process.command"><span class="original-tree">{{ row.prefix }}</span>{{ process.command }}</span>
                   </div>
                 } @empty {
                   <div class="original-empty">No matching processes found</div>
@@ -385,6 +314,32 @@
         </section>
       } @else {
         <section class="original-io-panel">
+
+          <h3>Processes</h3>
+
+          @if (processes$ | async; as processes) {
+            <div class="io-table">
+              <div class="io-row io-heading">
+                <span>PID</span>
+                <span>USER</span>
+                <span>DISK READ</span>
+                <span>DISK WRITE</span>
+                <span>Command</span>
+              </div>
+              @for (process of getIoProcesses(processes); track process.pid) {
+                <div class="io-row">
+                  <span class="original-teal">{{ process.pid }}</span>
+                  <span [title]="process.user">{{ process.user }}</span>
+                  <span [class.original-dim]="!process.ioReadBytesPerSecond" [class.original-green]="!!process.ioReadBytesPerSecond">{{ formatRate(process.ioReadBytesPerSecond) }}</span>
+                  <span [class.original-dim]="!process.ioWriteBytesPerSecond" [class.original-yellow]="!!process.ioWriteBytesPerSecond">{{ formatRate(process.ioWriteBytesPerSecond) }}</span>
+                  <span class="original-command" [title]="process.command">{{ process.command }}</span>
+                </div>
+              } @empty {
+                <p class="original-dim">No processes</p>
+              }
+            </div>
+            <p class="original-dim io-note">N/A — a process of another user: its I/O counters are closed to htop-web, as to htop without root.</p>
+          }
 
           <h3>Disks</h3>
 
@@ -462,13 +417,35 @@
       }
 
       <footer class="original-function-keys">
-        @for (key of originalFunctionKeys; track key.key) {
-          <button type="button" (click)="handleOriginalFunctionKey(key.key)">
+        @for (key of functionKeys; track key.key) {
+          <button
+            type="button"
+            [class.original-key-on]="(key.key === 'F5' && treeView) || (key.key === 'F1' && helpOpen)"
+            (click)="handleFunctionKey(key.key)"
+          >
             <strong>{{ key.key }}</strong>
             <span>{{ key.label }}</span>
           </button>
         }
       </footer>
+
+      @if (helpOpen) {
+        <div class="original-help" role="dialog" aria-label="Help">
+          <h3>htop-web — keys</h3>
+          <dl>
+            <dt>F1</dt><dd>This help (Esc closes)</dd>
+            <dt>F3 · /</dt><dd>Search: jump to the next matching process (Enter — next)</dd>
+            <dt>F4 · \</dt><dd>Filter: show only matching processes</dd>
+            <dt>F5 · T</dt><dd>Tree: children under their parent</dd>
+            <dt>F6</dt><dd>Sort by the next column: CPU% → MEM% → PID → TIME+ → Command</dd>
+            <dt>P · M</dt><dd>Sort by CPU% · MEM%; a column heading — by that column</dd>
+            <dt>↑ ↓ · J K</dt><dd>Move the selection</dd>
+            <dt>F10</dt><dd>Back to Monitor</dd>
+          </dl>
+          <p>htop-web is read-only: it shows processes and never stops, kills or renices them.</p>
+          <button type="button" (click)="helpOpen = false">Close</button>
+        </div>
+      }
     </section>
   }
 </main>

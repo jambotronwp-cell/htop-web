@@ -174,6 +174,13 @@ public class SystemProcessesService {
                                     0.0, Math.min(100.0 * _logicalProcessorCount, cpuUsage)
                             );
 
+                            boolean sameProcess = previous != null
+                                    && previous.startTimeTicks() == current.startTimeTicks();
+                            Double ioRead = ioRate(current.ioReadBytes(),
+                                    sameProcess ? previous.ioReadBytes() : null, elapsedSeconds);
+                            Double ioWrite = ioRate(current.ioWriteBytes(),
+                                    sameProcess ? previous.ioWriteBytes() : null, elapsedSeconds);
+
                             result.add(new ProcessInfoResponse(
                                     pid,
                                     current.name(),
@@ -184,7 +191,13 @@ public class SystemProcessesService {
                                     current.uptimeSeconds(),
                                     current.threadCount(),
                                     users.getOrDefault(current.uid(), current.uid()),
-                                    current.command()
+                                    current.command(),
+                                    current.parentPid(),
+                                    current.priority(),
+                                    current.nice(),
+                                    current.sharedMemoryBytes(),
+                                    ioRead,
+                                    ioWrite
                             ));
                         } catch (IOException | NumberFormatException
                                  | SecurityException e) {
@@ -234,6 +247,11 @@ public class SystemProcessesService {
         long startTicks = Long.parseLong(fields[19]); // field 22
         long virtualBytes = Long.parseLong(fields[20]); // field 23
         long residentPages = Long.parseLong(fields[21]); // field 24
+        int parentPid = Integer.parseInt(fields[1]); // field 4
+        long priority = Long.parseLong(fields[15]); // field 18
+        long nice = Long.parseLong(fields[16]); // field 19
+        long sharedBytes = readSharedPages(processPath.resolve("statm")) * _pageSizeBytes;
+        long[] io = readIo(processPath.resolve("io"));
 
         String[] status = readStatus(processPath.resolve("status"));
         int threadCount = Integer.parseInt(status[0]);
@@ -262,8 +280,53 @@ public class SystemProcessesService {
                 uptimeSeconds,
                 threadCount,
                 uid,
-                command
+                command,
+                parentPid,
+                priority,
+                nice,
+                Math.max(0L, sharedBytes),
+                io == null ? null : io[0],
+                io == null ? null : io[1]
         );
+    }
+
+    // Bytes per second between two samples; null — unreadable now; 0 — first sample of this process (as htop)
+    static Double ioRate(Long current, Long previous, double elapsedSeconds) {
+        if (current == null) {
+            return null;
+        }
+        if (previous == null || elapsedSeconds <= 0.0 || current < previous) {
+            return 0.0;
+        }
+        return Math.round((current - previous) / elapsedSeconds * 10.0) / 10.0;
+    }
+
+    // /proc/<pid>/io: {read_bytes, write_bytes} (the storage layer, as htop's DISK READ/WRITE); null if not readable
+    static long[] readIo(Path ioFile) {
+        try {
+            long read = -1;
+            long write = -1;
+            for (String line : Files.readAllLines(ioFile)) {
+                if (line.startsWith("read_bytes:")) {
+                    read = Long.parseLong(line.substring("read_bytes:".length()).trim());
+                } else if (line.startsWith("write_bytes:")) {
+                    write = Long.parseLong(line.substring("write_bytes:".length()).trim());
+                }
+            }
+            return read < 0 || write < 0 ? null : new long[] {read, write};
+        } catch (IOException | SecurityException | NumberFormatException e) {
+            return null;
+        }
+    }
+
+    // /proc/<pid>/statm, third field: resident shared pages (htop's SHR)
+    static long readSharedPages(Path statmFile) {
+        try {
+            String[] fields = Files.readString(statmFile).trim().split("\\s+");
+            return fields.length > 2 ? Long.parseLong(fields[2]) : 0L;
+        } catch (IOException | SecurityException | NumberFormatException e) {
+            return 0L;
+        }
     }
 
     // Threads and the real uid from /proc/<pid>/status: {threads, uid}
@@ -377,7 +440,13 @@ public class SystemProcessesService {
                                 - process.getStartTime()) / 1000L),
                         process.getThreadCount(),
                         process.getUser(),
-                        process.getCommandLine().isBlank() ? "[" + process.getName() + "]" : process.getCommandLine()
+                        process.getCommandLine().isBlank() ? "[" + process.getName() + "]" : process.getCommandLine(),
+                        process.getParentProcessID(),
+                        process.getPriority(),
+                        0L,
+                        0L,
+                        null,
+                        null
                 ))
                 .sorted(Comparator.comparingLong(
                         ProcessInfoResponse::residentMemoryBytes
@@ -396,7 +465,13 @@ public class SystemProcessesService {
             long uptimeSeconds,
             int threadCount,
             String uid,
-            String command
+            String command,
+            int parentPid,
+            long priority,
+            long nice,
+            long sharedMemoryBytes,
+            Long ioReadBytes,
+            Long ioWriteBytes
     ) {
     }
 }

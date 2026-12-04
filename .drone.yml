@@ -2,11 +2,11 @@
 # repository, no master). The image is built once, on staging; production gets that image, no rebuild.
 #   pull request     -> image build only
 #   push staging     -> :staging and :<commit 8> in the Gitea registry -> htop-web on vps-jambotron-staging updated
-#   push production  -> :<staging commit 8> -> :latest -> htop-web on vps-jambotron-production updated
+#   push production  -> :<staging commit 8> -> :latest -> Docker Hub (no production server of ours, 2026-12-04)
 # htop-web is not a Jambotron project (it reads the host's /proc, pid: host): it is a container on each server, and
 # Drone updates it over ssh with a key that can do only that (forced command /usr/local/sbin/jambotron-htop-web-update,
 # from= the Drone network / vps-jambotron-staging).
-# Drone secrets: REGISTRY_USERNAME, REGISTRY_PASSWORD; HTOP_WEB_STAGING_KEY, HTOP_WEB_PRODUCTION_KEY, PROD_HOST.
+# Drone secrets: REGISTRY_USERNAME, REGISTRY_PASSWORD; HTOP_WEB_STAGING_KEY; DOCKERHUB_USERNAME, DOCKERHUB_TOKEN.
 # 83.2 (owner 2026-11-15): the PR check and the image build run on jambotron-build (runner role: ci — only REGISTRY_*
 # there); updating the servers (ssh keys) — on vps-jambotron-staging (role: trusted). In Drone, $$ is a literal $.
 kind: pipeline

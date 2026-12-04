@@ -21,7 +21,11 @@ https://htop-web-demo.jambocheck.com/ — only the processes of the demo itself 
 
 - **System dashboard** — inspect system information through a browser.
 - **CPU and memory metrics** — view resource measurements exposed by the backend.
-- **Process information** — inspect available system process details.
+- **Two views** — *Monitor* (cards: CPU, memory, disks, network) and *htop* (the htop screen in the browser:
+  meters, process list with PRI/NI/VIRT/RES/SHR/TIME+, tree, search, filter, sort; I/O tab with disk read/write
+  per process, disks and network traffic).
+- **Keys as in htop** — F1 Help, F3 Search, F4 Filter, F5 Tree, F6 SortBy, F10 Quit; also `/`, `\`, `T`, `P`, `M`, `J`/`K`.
+- **Read-only** — htop-web shows processes and never stops, kills or renices them: there is no such API.
 - **Linux system information** — collect additional operating-system metrics.
 - **Reactive backend** — built with Spring WebFlux.
 - **Single-container architecture** — Angular production assets are served by Spring Boot.
@@ -167,7 +171,9 @@ htop-web/
 
 ## Security
 
-System monitoring data can reveal sensitive information about the environment. Before exposing htop-web beyond a trusted network:
+htop-web only reads: the server has no endpoint that stops, kills or renices a process, and the page has no such
+buttons. Still, the process list (command lines included) can reveal sensitive information about the environment.
+Before exposing htop-web beyond a trusted network:
 
 - Put it behind appropriate authentication and access controls.
 - Use HTTPS when accessed over an untrusted network.

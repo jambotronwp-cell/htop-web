@@ -32,8 +32,15 @@ public class LinuxDetailsService {
                 .contains("linux");
 
         String hostname = _operatingSystem.getNetworkParams().getHostName();
-        String distribution = _operatingSystem.getFamily();
-        String kernelVersion = _operatingSystem.getVersionInfo().getVersion();
+        // Kernel = uname -r (OSHI gave the distribution version here, "26.04.1 LTS"); distribution without the host
+        // mounted is the image's — marked "(container)"
+        String distribution = com.htopweb.system.HostPaths.HOST
+                ? hostDistribution(java.nio.file.Path.of("/host/etc/os-release"), _operatingSystem.getFamily())
+                : _operatingSystem.getFamily() + " (container)";
+        String kernelVersion = com.htopweb.system.HostPaths.kernelRelease();
+        if (kernelVersion.isBlank()) {
+            kernelVersion = _operatingSystem.getVersionInfo().getVersion();
+        }
 
         long uptimeSeconds = _operatingSystem.getSystemUptime();
 
@@ -50,6 +57,32 @@ public class LinuxDetailsService {
                 safeLoad(loadAverages, 2),
                 _logicalProcessors
         );
+    }
+
+    // PRETTY_NAME (else NAME) of the host's os-release; OSHI alone reads the image's file
+    static String hostDistribution(java.nio.file.Path osRelease, String fallback) {
+        String name = null;
+        try {
+            for (String line : java.nio.file.Files.readAllLines(osRelease)) {
+                if (line.startsWith("PRETTY_NAME=")) {
+                    return unquote(line.substring("PRETTY_NAME=".length()));
+                }
+                if (line.startsWith("NAME=")) {
+                    name = unquote(line.substring("NAME=".length()));
+                }
+            }
+        } catch (java.io.IOException | SecurityException e) {
+            return fallback;
+        }
+        return name == null || name.isBlank() ? fallback : name;
+    }
+
+    private static String unquote(String value) {
+        String v = value.trim();
+        if (v.length() >= 2 && (v.startsWith("\"") && v.endsWith("\"") || v.startsWith("'") && v.endsWith("'"))) {
+            return v.substring(1, v.length() - 1);
+        }
+        return v;
     }
 
     private double safeLoad(double[] values, int index) {

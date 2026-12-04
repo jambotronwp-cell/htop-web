@@ -278,9 +278,11 @@ public class SystemMetricsService {
     private String getHostOsFamily(Map<String, String> osRelease) {
         String name = osRelease.get("NAME");
 
-        return name != null && !name.isBlank()
-                ? name
-                : _operatingSystem.getFamily();
+        if (name != null && !name.isBlank()) {
+            return name;
+        }
+        // No host os-release: OSHI reads the image (the demo) — say so, it is not the server's system
+        return HostPaths.HOST ? _operatingSystem.getFamily() : _operatingSystem.getFamily() + " (container)";
     }
 
     private String getHostOsVersion(Map<String, String> osRelease) {

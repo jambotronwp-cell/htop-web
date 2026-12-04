@@ -1,1 +1,14 @@
 /* You can add global styles to this file, and also import other style files */
+
+/* The page is the dashboard: no white margin around it or below it */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: #111318;
+}
+
+app-root {
+  display: block;
+  height: 100%;
+}

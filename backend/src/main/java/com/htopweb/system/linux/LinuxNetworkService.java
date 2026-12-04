@@ -22,7 +22,7 @@ public class LinuxNetworkService {
             LoggerFactory.getLogger(LinuxNetworkService.class);
 
     private static final Path HOST_PROC = com.htopweb.system.HostPaths.PROC;
-    private static final Path HOST_SYS = Path.of("/host/sys");
+    private static final Path HOST_SYS = com.htopweb.system.HostPaths.SYS;
 
     private static final Path HOST_NET_DEV =
             HOST_PROC.resolve("1/net/dev");
@@ -91,6 +91,11 @@ public class LinuxNetworkService {
                 || name.startsWith("br-")
                 || name.startsWith("docker")) {
             return false;
+        }
+
+        // Without the host (the demo) the container has only its own interfaces (eth0, a veth end): all of them count
+        if (!com.htopweb.system.HostPaths.HOST) {
+            return true;
         }
 
         Path interfacePath = HOST_NET_CLASS.resolve(name);

@@ -4,6 +4,15 @@ All notable project changes should be documented here.
 
 This project follows [Semantic Versioning](https://semver.org/). For more details, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#release-process).
 
+## v0.5.0
+
+- **Two views instead of three** — *Monitor* and *htop*; the former "htop-original" is now "htop", the simple htop table is gone.
+- **Only keys that work** — F1 Help (new), F3 Search (jumps to the next match, the list stays whole), F4 Filter, F5 Tree (new: children under their parent), F6 SortBy (CPU% → MEM% → PID → TIME+ → Command), F10 Quit (back to Monitor). The real F-keys work too. Removed F2 Setup, F7/F8 Nice, F9 Kill and the "K Kill" hint (K moves the selection up).
+- **Read-only, said out loud** — htop-web never stops, kills or renices a process (there is no such API); the page and README say so.
+- **PRI, NI, SHR, thr, kthr filled** — from `/proc/<pid>/stat` and `statm` instead of "—".
+- **I/O tab shows something** — disk read/write per second for each process (`/proc/<pid>/io`, as htop's DISK READ/WRITE; N/A for processes of other users); without the host mounted (the demo) the disks and network are those of the container instead of empty lists.
+- **Kernel and OS** — the kernel is `uname -r` (it showed the distribution version, "26.04.1 LTS"); without the host mounted the OS is marked "(container)".
+
 ## Unreleased
 
 - **Runs without host mounts** — without `/host/proc` the page shows the container itself (its processes and network; CPU and memory of the kernel), instead of failing to read `/host/proc/stat`. The public demo uses it: `demo/docker-compose.yml`, nothing of the host mounted, a small `workload` container in the same PID namespace.

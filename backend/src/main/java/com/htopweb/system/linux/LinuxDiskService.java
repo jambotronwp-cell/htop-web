@@ -34,6 +34,12 @@ public class LinuxDiskService {
     );
 
     public List<LinuxDiskResponse> getDisks() {
+        // Without the host (the demo): the root file system of the container, so the I/O tab is not empty
+        if (!com.htopweb.system.HostPaths.HOST) {
+            LinuxDiskResponse root = containerRoot(HOST_MOUNTS);
+            return root == null ? List.of() : List.of(root);
+        }
+
         if (!Files.isReadable(HOST_MOUNTS)) {
             log.error("Host mounts file is not readable: {}", HOST_MOUNTS);
             return List.of();
@@ -132,6 +138,33 @@ public class LinuxDiskService {
             return null;
         }
         return path;
+    }
+
+    // The "/" line of the container's mounts (overlay as a rule) with the size of its file system
+    static LinuxDiskResponse containerRoot(Path mounts) {
+        String device = "overlay";
+        String type = "overlay";
+        try {
+            for (String line : Files.readAllLines(mounts)) {
+                String[] fields = line.trim().split("\\s+");
+                if (fields.length >= 3 && "/".equals(fields[1])) {
+                    device = fields[0];
+                    type = fields[2];
+                }
+            }
+            FileStore store = Files.getFileStore(Path.of("/"));
+            long total = Math.max(0L, store.getTotalSpace());
+            if (total == 0L) {
+                return null;
+            }
+            long usable = Math.max(0L, Math.min(total, store.getUsableSpace()));
+            long used = total - usable;
+            return new LinuxDiskResponse(device, "/", type, total, usable, used,
+                    Math.round((double) used / total * 1000.0) / 10.0);
+        } catch (IOException | SecurityException e) {
+            log.warn("Cannot read the container root: {}", e.getMessage());
+            return null;
+        }
     }
 
     private String unescapeMountField(String value) {

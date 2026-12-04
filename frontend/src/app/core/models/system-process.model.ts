@@ -11,4 +11,14 @@ export interface SystemProcess {
   user: string;
   /** Full command line; [name] for kernel threads */
   command: string;
+  /** Parent pid: the tree (F5) */
+  parentPid: number;
+  /** PRI and NI as htop shows them */
+  priority: number;
+  nice: number;
+  /** SHR: resident shared memory */
+  sharedMemoryBytes: number;
+  /** I/O tab: disk read/write per second; null when the process cannot be read (another user) */
+  ioReadBytesPerSecond: number | null;
+  ioWriteBytesPerSecond: number | null;
 }

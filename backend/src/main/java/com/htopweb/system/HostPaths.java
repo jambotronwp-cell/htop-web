@@ -10,8 +10,23 @@ import java.nio.file.Path;
  */
 public final class HostPaths {
 
+    /** true — the host is mounted (/host/proc); false — htop-web sees its container (the public demo) */
+    public static final boolean HOST = Files.isDirectory(Path.of("/host/proc"));
+
     /** /host/proc when the host is mounted, else /proc of the container */
-    public static final Path PROC = Files.isDirectory(Path.of("/host/proc")) ? Path.of("/host/proc") : Path.of("/proc");
+    public static final Path PROC = HOST ? Path.of("/host/proc") : Path.of("/proc");
+
+    /** /host/sys when the host is mounted, else /sys of the container */
+    public static final Path SYS = HOST ? Path.of("/host/sys") : Path.of("/sys");
+
+    /** The running kernel (uname -r): the same in a container and on the host */
+    public static String kernelRelease() {
+        try {
+            return Files.readString(PROC.resolve("sys/kernel/osrelease")).trim();
+        } catch (java.io.IOException | SecurityException e) {
+            return "";
+        }
+    }
 
     private HostPaths() {
     }
