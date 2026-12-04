@@ -1,0 +1,29 @@
+# Docker build context exclusions
+.git
+.github
+.gitea
+docs
+*.md
+!.markdownlint.yaml
+.idea
+*.iml
+node_modules
+.gradle
+build
+dist
+.DS_Store
+*.log
+*.tmp
+*.swp
+*~
+# Frontend build artifacts (built inside Docker)
+frontend/dist
+frontend/.angular
+# Backend build artifacts (built inside Docker)
+backend/build
+backend/libs
+# Test reports
+backend/build/reports
+# Secrets
+.env
+.env.*

@@ -1,0 +1,474 @@
+
+<main
+  class="dashboard"
+  [class.htop-mode]="viewMode === 'htop'"
+  [class.htop-original-mode]="viewMode === 'htop-original'"
+>
+  <nav class="view-switcher">
+    <button
+      type="button"
+      [class.view-active]="viewMode === 'monitor'"
+      (click)="setViewMode('monitor')"
+    >Monitor</button>
+    <button
+      type="button"
+      [class.view-active]="viewMode === 'htop'"
+      (click)="setViewMode('htop')"
+    >htop</button>
+    <button
+      type="button"
+      [class.view-active]="viewMode === 'htop-original'"
+      (click)="setViewMode('htop-original')"
+    >htop-original</button>
+  </nav>
+
+  @if (viewMode === 'monitor') {
+    <section class="monitor-view">
+      @if (metrics$ | async; as metrics) {
+        <header class="monitor-heading">
+          <div>
+            <span class="eyebrow">SYSTEM MONITOR</span>
+            <h1>{{ metrics.hostname }}</h1>
+            <p>{{ metrics.operatingSystem }} · {{ metrics.osVersion }}</p>
+          </div>
+          <div class="status-indicator">
+            <span></span> Live
+          </div>
+        </header>
+
+        <div class="monitor-cards">
+          <article class="monitor-card">
+            <span class="card-label">CPU USAGE</span>
+            <strong>{{ metrics.cpuUsagePercent | number:'1.1-1' }}%</strong>
+            <div class="progress-track">
+              <div
+                class="progress-fill cpu-fill"
+                [style.width.%]="clampPercent(metrics.cpuUsagePercent)"
+              ></div>
+            </div>
+            <span class="card-caption">{{ metrics.logicalProcessors }} logical processors</span>
+          </article>
+
+          <article class="monitor-card">
+            <span class="card-label">MEMORY USAGE</span>
+            <strong>{{ metrics.memoryUsagePercent | number:'1.1-1' }}%</strong>
+            <div class="progress-track">
+              <div
+                class="progress-fill memory-fill"
+                [style.width.%]="clampPercent(metrics.memoryUsagePercent)"
+              ></div>
+            </div>
+            <span class="card-caption">
+              {{ formatBytes(metrics.usedMemoryBytes) }} / {{ formatBytes(metrics.totalMemoryBytes) }}
+            </span>
+          </article>
+
+          <article class="monitor-card">
+            <span class="card-label">AVAILABLE MEMORY</span>
+            <strong>{{ formatBytes(metrics.availableMemoryBytes) }}</strong>
+            <span class="card-caption">Currently available</span>
+          </article>
+        </div>
+
+        @if (cpu$ | async; as cpu) {
+          <section class="monitor-section">
+            <h2>CPU cores</h2>
+            <div class="core-cards">
+              @for (core of cpu.cores; track core.core) {
+                <article class="core-card">
+                  <div class="core-card-heading">
+                    <span>Core {{ core.core }}</span>
+                    <strong>{{ core.usagePercent | number:'1.1-1' }}%</strong>
+                  </div>
+                  <div class="progress-track">
+                    <div
+                      class="progress-fill cpu-fill"
+                      [style.width.%]="clampPercent(core.usagePercent)"
+                    ></div>
+                  </div>
+                </article>
+              }
+            </div>
+          </section>
+        }
+      } @else {
+        <p class="loading-state">Waiting for system metrics…</p>
+      }
+
+      @if (linux$ | async; as linux) {
+        <section class="monitor-section system-info">
+          <h2>System information</h2>
+          <div class="system-info-grid">
+            <div><span>Hostname</span><strong>{{ linux.hostname }}</strong></div>
+            <div><span>Distribution</span><strong>{{ linux.distribution }}</strong></div>
+            <div><span>Kernel</span><strong>{{ linux.kernelVersion }}</strong></div>
+            <div><span>Uptime</span><strong>{{ formatUptime(linux.uptimeSeconds) }}</strong></div>
+            <div><span>Load 1 min</span><strong>{{ linux.loadAverage1Min | number:'1.2-2' }}</strong></div>
+            <div><span>Load 5 min</span><strong>{{ linux.loadAverage5Min | number:'1.2-2' }}</strong></div>
+            <div><span>Load 15 min</span><strong>{{ linux.loadAverage15Min | number:'1.2-2' }}</strong></div>
+          </div>
+        </section>
+      }
+    </section>
+  } @else if (viewMode === 'htop') {
+    <section class="classic-htop">
+      @if (cpu$ | async; as cpu) {
+        <div class="classic-cpu-grid">
+          @for (core of cpu.cores; track core.core) {
+            <div class="classic-meter-row">
+              <span class="classic-label">{{ core.core }}</span>
+              <div class="classic-meter-track">
+                <div
+                  class="classic-meter-fill"
+                  [style.width.%]="clampPercent(core.usagePercent)"
+                ></div>
+              </div>
+              <strong>{{ core.usagePercent | number:'1.0-0' }}%</strong>
+            </div>
+          }
+        </div>
+      }
+
+      @if (memory$ | async; as memory) {
+        <div class="classic-memory-row">
+          <span>Mem</span>
+          <div class="classic-meter-track">
+            <div
+              class="classic-memory-fill"
+              [style.width.%]="clampPercent(memory.ramUsagePercent)"
+            ></div>
+          </div>
+          <strong>{{ formatBytes(memory.usedRamBytes) }} / {{ formatBytes(memory.totalRamBytes) }}</strong>
+        </div>
+        <div class="classic-memory-row" title="Buffers + cache: the kernel gives it back when programs need memory">
+          <span>Buf</span>
+          <div class="classic-meter-track">
+            <div
+              class="classic-swap-fill"
+              [style.width.%]="clampPercent(memory.totalRamBytes > 0 ? memory.buffCacheBytes / memory.totalRamBytes * 100 : 0)"
+            ></div>
+          </div>
+          <strong>{{ formatBytes(memory.buffCacheBytes) }}</strong>
+        </div>
+        <div class="classic-memory-row">
+          <span>Swp</span>
+          <div class="classic-meter-track">
+            <div
+              class="classic-swap-fill"
+              [style.width.%]="clampPercent(memory.swapUsagePercent)"
+            ></div>
+          </div>
+          <strong>{{ formatBytes(memory.usedSwapBytes) }} / {{ formatBytes(memory.totalSwapBytes) }}</strong>
+        </div>
+      }
+
+      @if (linux$ | async; as linux) {
+        <div class="classic-system-line">
+          <span>Load average</span>
+          {{ linux.loadAverage1Min | number:'1.2-2' }}
+          {{ linux.loadAverage5Min | number:'1.2-2' }}
+          {{ linux.loadAverage15Min | number:'1.2-2' }}
+          <span>Uptime</span>
+          {{ formatUptime(linux.uptimeSeconds) }}
+        </div>
+      }
+
+      <section class="classic-processes">
+        <header class="classic-process-heading">
+          <span>PID</span><span>Command</span><span>CPU%</span><span>MEMORY</span><span>STATE</span><span>USER</span>
+        </header>
+        @if (processes$ | async; as processes) {
+          @for (process of getSortedProcesses(processes); track process.pid) {
+            <div class="classic-process-row">
+              <span>{{ process.pid }}</span>
+              <span class="classic-command" [title]="process.command">{{ process.command }}</span>
+              <span>{{ process.cpuUsagePercent | number:'1.1-1' }}</span>
+              <span>{{ formatBytes(process.residentMemoryBytes) }}</span>
+              <span>{{ process.state }}</span>
+              <span>{{ process.user }}</span>
+            </div>
+          } @empty {
+            <p class="loading-state">No processes available</p>
+          }
+        }
+      </section>
+    </section>
+  } @else {
+    <!-- htop-original -->
+    <section class="htop-original">
+      @if (cpu$ | async; as cpu) {
+        @if (memory$ | async; as memory) {
+          @if (linux$ | async; as linux) {
+            <header class="original-header">
+              <div class="original-meters">
+                <div class="original-cpu-grid">
+                  @for (core of cpu.cores; track core.core) {
+                    <div class="original-meter-row">
+                      <span class="original-cpu-number">{{ core.core }}</span>
+                      <span class="meter-bracket">[</span>
+                      <span class="original-meter-bar">
+                        @for (segment of meterSegments20; track segment) {
+                          <span
+                            [class.pipe-used]="segment < core.usagePercent / 5"
+                            [class.pipe-bg]="segment >= core.usagePercent / 5"
+                          >|</span>
+                        }
+                      </span>
+                      <span class="meter-bracket">]</span>
+                      <span class="original-meter-value">{{ core.usagePercent | number:'1.1-1' }}%</span>
+                    </div>
+                  }
+                </div>
+
+                <div class="original-meter-row">
+                  <span class="original-meter-label">Mem</span>
+                  <span class="meter-bracket">[</span>
+                  <span class="original-meter-bar">
+                    @for (segment of meterSegments35; track segment) {
+                      <span
+                        [class.pipe-used]="segment < memory.ramUsagePercent / 100 * 35"
+                        [class.pipe-cache]="segment >= memory.ramUsagePercent / 100 * 35 && segment < (memory.usedRamBytes + memory.buffCacheBytes) / memory.totalRamBytes * 35"
+                        [class.pipe-bg]="segment >= (memory.usedRamBytes + memory.buffCacheBytes) / memory.totalRamBytes * 35"
+                      >|</span>
+                    }
+                  </span>
+                  <span class="meter-bracket">]</span>
+                  <span class="original-meter-value">
+                    {{ formatBytes(memory.usedRamBytes) }}/{{ formatBytes(memory.totalRamBytes) }}
+                  </span>
+                </div>
+
+                <div class="original-meter-row">
+                  <span class="original-meter-label">Swp</span>
+                  <span class="meter-bracket">[</span>
+                  <span class="original-meter-bar">
+                    @for (segment of meterSegments15; track segment) {
+                      <span
+                        [class.pipe-used]="memory.totalSwapBytes > 0 && segment < memory.swapUsagePercent / 100 * 15"
+                        [class.pipe-bg]="memory.totalSwapBytes <= 0 || segment >= memory.swapUsagePercent / 100 * 15"
+                      >|</span>
+                    }
+                  </span>
+                  <span class="meter-bracket">]</span>
+                  <span class="original-meter-value">
+                    {{ formatBytes(memory.usedSwapBytes) }}/{{ formatBytes(memory.totalSwapBytes) }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="original-system-summary">
+                @if (processes$ | async; as processes) {
+                  <div>
+                    <span class="original-label">Tasks:</span>
+                    <span class="original-white">{{ processes.length }}</span>,
+                    <span class="original-white">—</span>
+                    <span class="original-dim">thr</span>;
+                    <span class="original-white">—</span>
+                    <span class="original-dim">kthr</span>;
+                    <span class="original-green">{{ countRunningProcesses(processes) }} running</span>
+                  </div>
+                }
+
+                <div class="original-summary-row">
+                  <span class="original-label">Load average:</span>
+                  <span class="original-white">{{ linux.loadAverage1Min | number:'1.2-2' }}</span>
+                  <span class="original-white">{{ linux.loadAverage5Min | number:'1.2-2' }}</span>
+                  <span class="original-white">{{ linux.loadAverage15Min | number:'1.2-2' }}</span>
+                </div>
+
+                <div class="original-summary-row">
+                  <span class="original-label">Uptime:</span>
+                  <span class="original-green">{{ formatUptime(linux.uptimeSeconds) }}</span>
+                </div>
+
+                <div class="original-navigation-hint">
+                  <span>Navigation:</span> ↑/↓ (or J/K) Select |
+                  <span>/</span> Filter |
+                  <span>K</span> Kill |
+                  <span>P</span> CPU Sort |
+                  <span>M</span> MEM Sort
+                </div>
+              </div>
+            </header>
+          }
+        }
+      }
+
+      <nav class="original-tabs" role="tablist" aria-label="htop views">
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="htopOriginalTab === 'main'"
+          [class.original-tab-active]="htopOriginalTab === 'main'"
+          [class.original-tab-inactive]="htopOriginalTab !== 'main'"
+          (click)="setHtopOriginalTab('main')"
+        >Main</button>
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="htopOriginalTab === 'io'"
+          [class.original-tab-active]="htopOriginalTab === 'io'"
+          [class.original-tab-inactive]="htopOriginalTab !== 'io'"
+          (click)="setHtopOriginalTab('io')"
+        >I/O</button>
+
+        <input
+          id="original-process-filter"
+          class="original-filter-input"
+          type="text"
+          placeholder="Type to filter..."
+          [value]="processFilter"
+          (input)="onOriginalFilterInput($event)"
+        />
+        @if (processFilter) {
+          <button type="button" class="original-clear-filter" (click)="clearProcessFilter()">✕</button>
+        }
+      </nav>
+
+      @if (htopOriginalTab === 'main') {
+        <section class="original-process-panel">
+          <div class="original-process-grid original-process-heading">
+            <button type="button" (click)="sortBy('pid')">PID</button>
+            <span>USER</span>
+            <span>PRI</span>
+            <span>NI</span>
+            <span>VIRT</span>
+            <span>RES</span>
+            <span>SHR</span>
+            <span>S</span>
+            <button type="button" (click)="sortBy('cpu')">
+              CPU% {{ processSort === 'cpu' ? (sortDescending ? '▼' : '▲') : '' }}
+            </button>
+            <button type="button" (click)="sortBy('memory')">
+              MEM% {{ processSort === 'memory' ? (sortDescending ? '▼' : '▲') : '' }}
+            </button>
+            <span>TIME+</span>
+            <span>Command</span>
+          </div>
+
+          <div
+            class="original-process-list"
+            tabindex="0"
+            (keydown)="onOriginalProcessKeydown($event)"
+          >
+            @if (memory$ | async; as memory) {
+              @if (processes$ | async; as processes) {
+                @for (process of getSortedProcessesForOriginal(processes); track process.pid; let i = $index) {
+                  <div
+                    class="original-process-grid original-process-row"
+                    [class.original-process-selected]="i === selectedOriginalProcessIndex"
+                    (click)="selectOriginalProcess(i)"
+                  >
+                    <span class="original-teal">{{ process.pid }}</span>
+                    <span [title]="process.user">{{ process.user }}</span>
+                    <span class="original-dim">—</span>
+                    <span class="original-dim">—</span>
+                    <span class="original-teal">{{ formatBytes(process.virtualMemoryBytes) }}</span>
+                    <span class="original-green">{{ formatBytes(process.residentMemoryBytes) }}</span>
+                    <span class="original-teal">—</span>
+                    <span [class.original-green]="process.state === 'R'">{{ process.state }}</span>
+                    <span
+                      [class.original-red]="process.cpuUsagePercent > 10"
+                      [class.original-yellow]="process.cpuUsagePercent > 5 && process.cpuUsagePercent <= 10"
+                      [class.original-green]="process.cpuUsagePercent <= 5"
+                    >{{ process.cpuUsagePercent | number:'1.1-1' }}</span>
+                    <span>{{ getProcessMemoryPercent(process, memory.totalRamBytes) | number:'1.1-1' }}</span>
+                    <span class="original-teal">{{ formatUptime(process.uptimeSeconds) }}</span>
+                    <span class="original-command" [title]="process.command">{{ process.command }}</span>
+                  </div>
+                } @empty {
+                  <div class="original-empty">No matching processes found</div>
+                }
+              }
+            }
+          </div>
+        </section>
+      } @else {
+        <section class="original-io-panel">
+
+          <h3>Disks</h3>
+
+          @if (disks$ | async; as disks) {
+            <div class="disk-table">
+              <div class="disk-row disk-heading">
+                <span>Device</span>
+                <span>Mount point</span>
+                <span>File system</span>
+                <span>Total</span>
+                <span>Used</span>
+                <span>Free</span>
+                <span>Usage</span>
+              </div>
+
+              @for (disk of disks; track disk.mountPoint) {
+                <div class="disk-row">
+                  <strong>{{ disk.name }}</strong>
+                  <span class="disk-mount">{{ disk.mountPoint }}</span>
+                  <span>{{ disk.fileSystem }}</span>
+                  <span>{{ formatBytes(disk.totalBytes) }}</span>
+                  <span>{{ formatBytes(disk.usedBytes) }}</span>
+                  <span>{{ formatBytes(disk.usableBytes) }}</span>
+                  <span class="disk-usage">
+          <span class="disk-usage-bar">
+            <span
+              class="disk-usage-fill"
+              [class.disk-usage-warning]="disk.usagePercent >= 70 && disk.usagePercent < 90"
+              [class.disk-usage-critical]="disk.usagePercent >= 90"
+              [style.width.%]="disk.usagePercent"
+            ></span>
+          </span>
+          <strong>{{ disk.usagePercent }}%</strong>
+        </span>
+                </div>
+              } @empty {
+                <p class="original-dim">No disk information available</p>
+              }
+            </div>
+          } @else {
+            <p class="original-dim">Loading disk information...</p>
+          }
+
+
+          <h3>Network traffic</h3>
+
+          @if (network$ | async; as networks) {
+            <div class="network-table">
+              <div class="network-row network-heading">
+                <span>Interface</span>
+                <span>Received</span>
+                <span>Sent</span>
+                <span>RX rate</span>
+                <span>TX rate</span>
+              </div>
+
+              @for (network of networks; track network.name) {
+                <div class="network-row">
+                  <strong>{{ network.displayName || network.name }}</strong>
+                  <span>{{ formatBytes(network.bytesReceived) }}</span>
+                  <span>{{ formatBytes(network.bytesSent) }}</span>
+                  <span class="original-green">
+                    {{ formatBytes(network.receiveBytesPerSecond) }}/s
+                  </span>
+                  <span class="original-teal">
+                    {{ formatBytes(network.sendBytesPerSecond) }}/s
+                  </span>
+                </div>
+              } @empty {
+                <p class="original-dim">No network information available</p>
+              }
+            </div>
+          }
+        </section>
+      }
+
+      <footer class="original-function-keys">
+        @for (key of originalFunctionKeys; track key.key) {
+          <button type="button" (click)="handleOriginalFunctionKey(key.key)">
+            <strong>{{ key.key }}</strong>
+            <span>{{ key.label }}</span>
+          </button>
+        }
+      </footer>
+    </section>
+  }
+</main>

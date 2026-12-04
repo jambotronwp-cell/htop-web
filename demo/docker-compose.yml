@@ -1,0 +1,57 @@
+# Public demo of htop-web (99.5, owner 2026-12-03). Deployed by Jambotron: system project on prod, VM sites.
+# Nothing of the host is mounted and there is no pid: host — the page shows only the processes of this demo
+# (htop-web itself and the "workload" container, which shares its PID namespace), never the processes of the VM.
+# CPU and memory are those of the kernel (the VM), as in any container. htop-web only reads: nobody can stop anything.
+name: htop-web-demo
+
+services:
+  htop-web:
+    image: ${HTOP_WEB_IMAGE:-jambotron/htop-web:latest}
+    restart: unless-stopped
+    # without /host/etc/hostname the page would show the container id
+    hostname: htop-web-demo
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:noexec,nosuid,size=64m
+      - /jna:exec,nosuid,size=16m
+    environment:
+      JAVA_TOOL_OPTIONS: "-Djna.tmpdir=/jna -Xmx192m"
+    mem_limit: 384m
+    cpus: 0.5
+    # Jambotron gives the domain to this port
+    expose:
+      - "8080"
+
+  # Something to look at: a few named processes with a small, changing load (at most a quarter of one core).
+  # Busybox has no exec -a, so one script per process: the list shows "sh /demo/web-server" and so on.
+  workload:
+    image: alpine:3.20
+    restart: unless-stopped
+    pid: "service:htop-web"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    network_mode: none
+    mem_limit: 32m
+    cpus: 0.25
+    depends_on:
+      - htop-web
+    tmpfs:
+      - /demo:noexec,nosuid,size=1m
+    environment:
+      SPIN: 'i=0; while [ $$i -lt $$N ]; do i=$$((i+1)); done'
+    command:
+      - sh
+      - -c
+      - |
+        echo 'while :; do N=20000; eval "$$SPIN"; sleep 2; done' > /demo/web-server
+        echo 'while :; do N=80000; eval "$$SPIN"; sleep 7; done' > /demo/worker
+        echo 'while :; do sleep 45; N=300000; eval "$$SPIN"; done' > /demo/backup
+        for p in web-server worker backup; do sh /demo/$$p & done
+        exec sleep 2147483647

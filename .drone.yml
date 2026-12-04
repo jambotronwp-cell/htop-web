@@ -1,0 +1,213 @@
+# htop-web: development -> staging -> production, as in Jambotron (owner 2026-11-14: the same branches in every
+# repository, no master). The image is built once, on staging; production gets that image, no rebuild.
+#   pull request     -> image build only
+#   push staging     -> :staging and :<commit 8> in the Gitea registry -> htop-web on vps-jambotron-staging updated
+#   push production  -> :<staging commit 8> -> :latest -> htop-web on vps-jambotron-production updated
+# htop-web is not a Jambotron project (it reads the host's /proc, pid: host): it is a container on each server, and
+# Drone updates it over ssh with a key that can do only that (forced command /usr/local/sbin/jambotron-htop-web-update,
+# from= the Drone network / vps-jambotron-staging).
+# Drone secrets: REGISTRY_USERNAME, REGISTRY_PASSWORD; HTOP_WEB_STAGING_KEY, HTOP_WEB_PRODUCTION_KEY, PROD_HOST.
+# 83.2 (owner 2026-11-15): the PR check and the image build run on jambotron-build (runner role: ci — only REGISTRY_*
+# there); updating the servers (ssh keys) — on vps-jambotron-staging (role: trusted). In Drone, $$ is a literal $.
+kind: pipeline
+type: docker
+name: build-test
+node:
+  role: ci
+
+# Only PRs into development: staging -> production is the same code, already checked (owner 2026-11-15)
+trigger:
+  event:
+    - pull_request
+  branch:
+    - development
+
+steps:
+  - name: build-test
+    image: plugins/docker
+    settings:
+      # Build only, no login or push; repo is needed by the plugin for the image name
+      repo: htop-web
+      dry_run: true
+      dockerfile: Dockerfile
+      context: .
+
+---
+kind: pipeline
+type: docker
+name: staging-build
+node:
+  role: ci
+
+concurrency:
+  limit: 1
+
+trigger:
+  event:
+    - push
+  branch:
+    - staging
+
+steps:
+  - name: build-and-push
+    image: plugins/docker
+    settings:
+      dockerfile: Dockerfile
+      context: .
+      registry: gitea.jambotron.com
+      repo: gitea.jambotron.com/liosha84/htop-web
+      tags:
+        - staging
+        - ${DRONE_COMMIT_SHA:0:8}
+      username:
+        from_secret: REGISTRY_USERNAME
+      password:
+        from_secret: REGISTRY_PASSWORD
+
+---
+kind: pipeline
+type: docker
+name: staging-update
+node:
+  role: trusted
+
+concurrency:
+  limit: 1
+
+trigger:
+  event:
+    - push
+  branch:
+    - staging
+
+# waits for the image built on jambotron-build
+depends_on:
+  - staging-build
+
+steps:
+  # vps-jambotron-staging = the host of this runner, seen from the Drone network as 172.18.0.1
+  - name: update-staging
+    image: alpine:3.20
+    environment:
+      KEY:
+        from_secret: HTOP_WEB_STAGING_KEY
+    commands:
+      - apk add --no-cache openssh-client >/dev/null
+      - umask 077
+      - printf '%s\n' "$$KEY" > /tmp/key
+      - ssh -i /tmp/key -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/tmp/known_hosts root@172.18.0.1 update staging
+
+---
+kind: pipeline
+type: docker
+name: production
+node:
+  role: trusted
+
+concurrency:
+  limit: 1
+
+trigger:
+  event:
+    - push
+  branch:
+    - production
+
+steps:
+  # No build: the image of the staging commit this merge brought (second parent of the merge commit) becomes :latest
+  - name: promote-image
+    image: alpine:3.20
+    environment:
+      REGISTRY_USERNAME:
+        from_secret: REGISTRY_USERNAME
+      REGISTRY_PASSWORD:
+        from_secret: REGISTRY_PASSWORD
+    commands:
+      - apk add --no-cache git skopeo >/dev/null
+      - STAGING_COMMIT=$$(git rev-parse --verify -q HEAD^2 || git rev-parse HEAD)
+      - SHORT=$$(echo "$$STAGING_COMMIT" | cut -c1-8)
+      - REPO=docker://gitea.jambotron.com/liosha84/htop-web
+      - echo "production gets $$REPO:$$SHORT (staging commit)"
+      - skopeo copy --src-creds "$$REGISTRY_USERNAME:$$REGISTRY_PASSWORD" --dest-creds "$$REGISTRY_USERNAME:$$REGISTRY_PASSWORD" "$$REPO:$$SHORT" "$$REPO:latest"
+
+  - name: update-production
+    image: alpine:3.20
+    environment:
+      KEY:
+        from_secret: HTOP_WEB_PRODUCTION_KEY
+      PROD_HOST:
+        from_secret: PROD_HOST
+    commands:
+      - apk add --no-cache openssh-client >/dev/null
+      - umask 077
+      - printf '%s\n' "$$KEY" > /tmp/key
+      - ssh -i /tmp/key -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/tmp/known_hosts root@$$PROD_HOST update latest
+
+---
+# 99.5 (owner 2026-12-03): the public image jambotron/htop-web on Docker Hub, as Synth Mail. After :latest is promoted:
+# the same image as production, only when VERSION is new; a Docker Hub problem does not fail the build.
+# Drone secrets: DOCKERHUB_USERNAME, DOCKERHUB_TOKEN (+ REGISTRY_* to read our registry).
+kind: pipeline
+type: docker
+name: docker-hub
+node:
+  role: trusted
+
+trigger:
+  event:
+    - push
+  branch:
+    - production
+
+depends_on:
+  - production
+
+steps:
+  - name: docker-hub-version
+    image: alpine:3.20
+    failure: ignore
+    commands:
+      - apk add --no-cache curl git >/dev/null
+      - (git rev-parse --verify -q HEAD^2 || git rev-parse HEAD) | cut -c1-8 > .image-tag
+      - VERSION=$$(tr -d ' \n' < VERSION)
+      - echo "$$VERSION" | grep -Eq '^[0-9]+[.][0-9]+[.][0-9]+$$' || { echo "VERSION must be x.y.z, got '$$VERSION'"; exit 1; }
+      - CODE=$$(curl -s -o /dev/null -w '%{http_code}' "https://hub.docker.com/v2/repositories/jambotron/htop-web/tags/$$VERSION/")
+      - if [ "$$CODE" = 200 ]; then echo "$$VERSION is already on Docker Hub"; exit 78; fi
+      - if [ "$$CODE" != 404 ]; then echo "Docker Hub answered $$CODE, not publishing"; exit 1; fi
+      - echo "$$VERSION" > .publish-version
+      - sh ops/dockerhub-readme.sh > .dockerhub.md
+      - echo "Publishing $$VERSION"
+
+  - name: docker-hub-publish
+    image: alpine:3.20
+    failure: ignore
+    environment:
+      REGISTRY_USERNAME:
+        from_secret: REGISTRY_USERNAME
+      REGISTRY_PASSWORD:
+        from_secret: REGISTRY_PASSWORD
+      DOCKERHUB_USERNAME:
+        from_secret: DOCKERHUB_USERNAME
+      DOCKERHUB_TOKEN:
+        from_secret: DOCKERHUB_TOKEN
+    commands:
+      - if [ ! -f .publish-version ]; then echo "nothing to publish"; exit 0; fi
+      - apk add --no-cache skopeo >/dev/null
+      - SRC=docker://gitea.jambotron.com/liosha84/htop-web:$$(cat .image-tag)
+      - for t in $$(cat .publish-version) latest; do skopeo copy --src-creds "$$REGISTRY_USERNAME:$$REGISTRY_PASSWORD" --dest-creds "$$DOCKERHUB_USERNAME:$$DOCKERHUB_TOKEN" "$$SRC" "docker://docker.io/jambotron/htop-web:$$t"; done
+
+  - name: docker-hub-description
+    image: chko/docker-pushrm:1
+    failure: ignore
+    environment:
+      DOCKER_USER:
+        from_secret: DOCKERHUB_USERNAME
+      DOCKER_PASS:
+        from_secret: DOCKERHUB_TOKEN
+      PUSHRM_PROVIDER: dockerhub
+      PUSHRM_TARGET: docker.io/jambotron/htop-web
+      PUSHRM_FILE: /drone/src/.dockerhub.md
+      PUSHRM_SHORT: "htop in the browser: CPU, memory, disks and processes of a Linux host. Read-only, one container."
+    when:
+      status:
+        - success

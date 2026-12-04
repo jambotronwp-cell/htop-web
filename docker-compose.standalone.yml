@@ -1,0 +1,30 @@
+services:
+  htop-web:
+    image: jambotron/htop-web:latest
+    container_name: htop-web
+    restart: unless-stopped
+    # the processes of the host, not only of this container
+    pid: host
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=64m
+      - /jna:exec,nosuid,size=16m
+    environment:
+      JAVA_TOOL_OPTIONS: "-Djna.tmpdir=/jna"
+    # the page shows every process of the host: only on this machine, put a reverse proxy with a login in front
+    ports:
+      - "127.0.0.1:8088:8080"
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /etc/hostname:/host/etc/hostname:ro
+      - /etc/os-release:/host/etc/os-release:ro
+      - /etc/passwd:/host/etc/passwd:ro
+      - /var:/host/var:ro
+      - /home:/host/home:ro
+      - /opt:/host/opt:ro
+      - /tmp:/host/tmp:ro
+      - /srv:/host/srv:ro
+      - /usr:/host/usr:ro

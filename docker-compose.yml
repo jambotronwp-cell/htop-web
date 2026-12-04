@@ -1,0 +1,38 @@
+
+services:
+  htop-web:
+    # Ready image from Drone: no Gradle/Angular build on the server. latest = the production branch, staging = the
+    # staging branch; HTOP_WEB_TAG in .env (Drone sets it on our servers, /usr/local/sbin/jambotron-htop-web-update).
+    # Build from source instead: docker compose build with `build: { context: ., dockerfile: Dockerfile }`
+    image: gitea.jambotron.com/liosha84/htop-web:${HTOP_WEB_TAG:-latest}
+    container_name: htop-web
+    restart: unless-stopped
+#    ports:
+#      - "8088:8000"
+    pid: host
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=64m
+      # JNA (OSHI) unpacks its native library and loads it: needs a place without noexec on a read-only root
+      - /jna:exec,nosuid,size=16m
+    environment:
+      JAVA_TOOL_OPTIONS: "-Djna.tmpdir=/jna"
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /etc/hostname:/host/etc/hostname:ro
+      - /etc/os-release:/host/etc/os-release:ro
+      # User names of processes (uid -> name), read-only
+      - /etc/passwd:/host/etc/passwd:ro
+      - /var:/host/var:ro
+      - /home:/host/home:ro
+      - /opt:/host/opt:ro
+      - /tmp:/host/tmp:ro
+      - /srv:/host/srv:ro
+      - /usr:/host/usr:ro
+    # Port for the Jambotron domain. No external jambotron-net network and no Caddy labels: a Jambotron VM
+    # (personal VMs included) has no such network, Jambotron makes the route itself. Own server with caddy-docker-proxy: README
+    expose:
+      - "8080"
