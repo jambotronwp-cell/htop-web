@@ -7,6 +7,8 @@ name: htop-web-demo
 services:
   htop-web:
     image: ${HTOP_WEB_IMAGE:-jambotron/htop-web:latest}
+    # a redeploy takes the new :latest from Docker Hub (without it Jambotron kept the cached image, 2026-12-04)
+    pull_policy: always
     restart: unless-stopped
     # without /host/etc/hostname the page would show the container id
     hostname: htop-web-demo
