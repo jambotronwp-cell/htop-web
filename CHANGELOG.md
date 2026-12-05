@@ -4,6 +4,10 @@ All notable project changes should be documented here.
 
 This project follows [Semantic Versioning](https://semver.org/). For more details, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#release-process).
 
+## v0.5.1
+
+- **Starts again after a reboot** — the `/tmp` and `/jna` tmpfs mounts get `mode=1777`. Without it Docker remounted them as `755 root` when it restarted the container itself (host or VM reboot, `restart: unless-stopped`), and the app (user `appuser`) failed with `JNA temporary directory '/jna' is not writable` in a restart loop.
+
 ## v0.5.0
 
 - **Two views instead of three** — *Monitor* and *htop*; the former "htop-original" is now "htop", the simple htop table is gone.

@@ -68,7 +68,11 @@ services:
     security_opt:
       - no-new-privileges:true
     tmpfs:
-      - /tmp:noexec,nosuid,size=64m
+      - /tmp:noexec,nosuid,size=64m,mode=1777
+      # JNA (OSHI) unpacks its native library here; mode=1777 keeps it writable after Docker restarts the container
+      - /jna:exec,nosuid,size=16m,mode=1777
+    environment:
+      JAVA_TOOL_OPTIONS: "-Djna.tmpdir=/jna"
     volumes:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro

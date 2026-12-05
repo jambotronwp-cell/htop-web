@@ -18,8 +18,8 @@ services:
     cap_drop:
       - ALL
     tmpfs:
-      - /tmp:noexec,nosuid,size=64m
-      - /jna:exec,nosuid,size=16m
+      - /tmp:noexec,nosuid,size=64m,mode=1777
+      - /jna:exec,nosuid,size=16m,mode=1777
     environment:
       JAVA_TOOL_OPTIONS: "-Djna.tmpdir=/jna -Xmx192m"
     mem_limit: 384m
@@ -47,7 +47,7 @@ services:
     depends_on:
       - htop-web
     tmpfs:
-      - /demo:noexec,nosuid,size=1m
+      - /demo:noexec,nosuid,size=1m,mode=1777
     # "backup" writes 8 MiB here (fsync) every 45 s and reads it back past the cache: DISK WRITE / DISK READ in the I/O tab
     volumes:
       - backup-data:/var/tmp

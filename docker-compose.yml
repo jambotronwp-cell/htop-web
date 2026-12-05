@@ -14,9 +14,10 @@ services:
     security_opt:
       - no-new-privileges:true
     tmpfs:
-      - /tmp:noexec,nosuid,size=64m
-      # JNA (OSHI) unpacks its native library and loads it: needs a place without noexec on a read-only root
-      - /jna:exec,nosuid,size=16m
+      - /tmp:noexec,nosuid,size=64m,mode=1777
+      # JNA (OSHI) unpacks its native library and loads it: needs a place without noexec on a read-only root;
+      # mode=1777: without it Docker remounts the tmpfs as 755 root when it restarts the container (reboot) → appuser can't write
+      - /jna:exec,nosuid,size=16m,mode=1777
     environment:
       JAVA_TOOL_OPTIONS: "-Djna.tmpdir=/jna"
     volumes:

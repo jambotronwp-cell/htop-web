@@ -76,7 +76,9 @@ docker run -d \
   --pid host \
   --read-only \
   --security-opt no-new-privileges:true \
-  --tmpfs /tmp:noexec,nosuid,size=64m \
+  --tmpfs /tmp:noexec,nosuid,size=64m,mode=1777 \
+  --tmpfs /jna:exec,nosuid,size=16m,mode=1777 \
+  -e JAVA_TOOL_OPTIONS=-Djna.tmpdir=/jna \
   -v /proc:/host/proc:ro \
   -v /sys:/host/sys:ro \
   -v /etc/hostname:/host/etc/hostname:ro \

@@ -9,8 +9,8 @@ services:
     security_opt:
       - no-new-privileges:true
     tmpfs:
-      - /tmp:noexec,nosuid,size=64m
-      - /jna:exec,nosuid,size=16m
+      - /tmp:noexec,nosuid,size=64m,mode=1777
+      - /jna:exec,nosuid,size=16m,mode=1777
     environment:
       JAVA_TOOL_OPTIONS: "-Djna.tmpdir=/jna"
     # the page shows every process of the host: only on this machine, put a reverse proxy with a login in front
